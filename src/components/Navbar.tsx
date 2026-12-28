@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { NuzlockeRun } from '../types';
-import { Shield, Share2, Plus, Sparkles, FolderKanban, BookOpen, Layers, Swords, Archive, MapPin, Skull, Trophy, QrCode, Search } from 'lucide-react';
+import { Shield, Plus, Sparkles, FolderKanban, BookOpen, Layers, Swords, Archive, MapPin, Skull, Trophy, QrCode, Search, Gamepad2 } from 'lucide-react';
+import { getGameTheme } from '../utils/gameTheme';
+import { getGameShortCode, isPokemonZRun } from '../utils/storage';
 
-export type TabId = 'party' | 'box' | 'routes' | 'bosses' | 'graveyard' | 'analyzer' | 'pokedex' | 'stats' | 'calc';
+export type TabId = 'party' | 'box' | 'routes' | 'bosses' | 'graveyard' | 'pokedex' | 'analyzer' | 'stats' | 'calc' | 'games';
 
 interface NavbarProps {
   currentRun: NuzlockeRun;
@@ -30,16 +32,22 @@ export const Navbar: React.FC<NavbarProps> = ({
   const defeatedBossesCount = currentRun.bosses.filter((b) => b.isDefeated).length;
   const totalCatches = currentRun.party.length + currentRun.pcBox.length + currentRun.graveyard.length;
 
+  const isBaseZ = isPokemonZRun(currentRun);
+  const themeStyle = getGameTheme(currentRun.theme);
+  const logoBadge = currentRun.gameShortCode || (isBaseZ ? 'Z' : getGameShortCode(currentRun.gameTitle));
+  const gameHeaderLabel = isBaseZ ? 'Nuzlocke Pokémon Z' : (currentRun.gameTitle || 'Autre Jeu');
+
   const tabs: { id: TabId; label: string; icon: any; count?: number; badgeColor?: string }[] = [
     { id: 'party', label: 'Équipe', icon: Swords, count: currentRun.party.length, badgeColor: 'bg-emerald-500/20 text-emerald-300' },
     { id: 'box', label: 'PC Box', icon: Archive, count: currentRun.pcBox.length, badgeColor: 'bg-sky-500/20 text-sky-300' },
     { id: 'routes', label: 'Routes & Zones', icon: MapPin, count: currentRun.routes.filter(r => r.status === 'caught').length, badgeColor: 'bg-emerald-500/20 text-emerald-300' },
-    { id: 'bosses', label: 'Régents & Bastions', icon: Trophy, count: defeatedBossesCount, badgeColor: 'bg-amber-500/20 text-amber-300' },
+    { id: 'bosses', label: isBaseZ ? 'Régents & Bastions' : 'Arènes & Boss', icon: Trophy, count: defeatedBossesCount, badgeColor: 'bg-amber-500/20 text-amber-300' },
     { id: 'graveyard', label: 'Cimetière', icon: Skull, count: currentRun.graveyard.length, badgeColor: 'bg-rose-500/20 text-rose-300' },
     { id: 'pokedex', label: 'Pokédex 1-9G', icon: Search },
     { id: 'analyzer', label: 'Types & Défense', icon: Layers },
     { id: 'stats', label: 'Journal & Stats', icon: BookOpen },
     { id: 'calc', label: 'Calculateur', icon: Sparkles },
+    { id: 'games', label: 'Autres Jeux', icon: Gamepad2, count: allRuns.length, badgeColor: 'bg-sky-500/20 text-sky-300' },
   ];
 
   return (
@@ -49,8 +57,8 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex h-16 items-center justify-between gap-4">
           {/* Logo & Run Selector */}
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-600 to-lime-600 shadow-md shadow-emerald-500/20 text-stone-950 font-black text-xl">
-              Z
+            <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${themeStyle.logoGradient} shadow-md ${themeStyle.logoShadow} text-stone-950 font-black text-xl`}>
+              {logoBadge}
             </div>
 
             <div className="relative">
@@ -59,8 +67,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="flex items-center gap-2 rounded-xl border border-stone-800 bg-stone-900 px-3 py-1.5 text-left text-xs transition-colors hover:border-stone-700 hover:bg-stone-850"
               >
                 <div>
-                  <div className="text-[10px] uppercase font-bold text-emerald-400">
-                    Nuzlocke Pokémon Z
+                  <div className={`text-[10px] uppercase font-bold ${themeStyle.accentText}`}>
+                    {gameHeaderLabel}
                   </div>
                   <div className="font-bold text-white max-w-[150px] sm:max-w-[200px] truncate">
                     {currentRun.title}
@@ -97,15 +105,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                     ))}
                   </div>
 
-                  <div className="border-t border-stone-800 pt-2 mt-1">
+                  <div className="border-t border-stone-800 pt-2 mt-1 space-y-1.5">
+                    <button
+                      onClick={() => {
+                        setShowRunDropdown(false);
+                        onSelectTab('games');
+                      }}
+                      className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-sky-700/60 bg-sky-950/40 px-3 py-1.5 text-xs font-bold text-sky-300 hover:bg-sky-900/50 cursor-pointer"
+                    >
+                      <Gamepad2 className="w-3.5 h-3.5" /> Gérer / Ajouter un Jeu
+                    </button>
                     <button
                       onClick={() => {
                         setShowRunDropdown(false);
                         onOpenNewRunModal();
                       }}
-                      className="w-full flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                      className="w-full flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Nouvelle Partie / Run
+                      <Plus className="w-3.5 h-3.5" /> Nouvelle Run Pokémon Z
                     </button>
                   </div>
                 </div>

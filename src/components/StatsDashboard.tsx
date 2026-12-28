@@ -112,7 +112,9 @@ export const StatsDashboard: React.FC<StatsDashboardProps> = ({
             <div className="mt-1 text-2xl font-mono font-bold text-amber-300">
               {defeatedBossesCount} / {run.bosses.length}
             </div>
-            <div className="text-[10px] text-stone-500 mt-0.5">Badges & Défis Z</div>
+            <div className="text-[10px] text-stone-500 mt-0.5">
+              {run.isCustomGame ? (run.gameTitle || 'Arènes & Boss') : 'Badges & Défis Z'}
+            </div>
           </div>
 
           <div className="rounded-xl border border-stone-800 bg-stone-950 p-3.5 text-center">

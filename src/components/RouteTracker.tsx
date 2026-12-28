@@ -39,6 +39,9 @@ interface RouteTrackerProps {
   onImportRoutes?: (routes: RouteEncounter[]) => void;
   onClearAllRoutes?: () => void;
   onTranslateAllRoutesToFrench?: () => void;
+  gameTitle?: string;
+  isCustomGame?: boolean;
+  isPokemonAnil?: boolean;
 }
 
 export const RouteTracker: React.FC<RouteTrackerProps> = ({
@@ -55,6 +58,9 @@ export const RouteTracker: React.FC<RouteTrackerProps> = ({
   onImportRoutes,
   onClearAllRoutes,
   onTranslateAllRoutesToFrench,
+  gameTitle,
+  isCustomGame = false,
+  isPokemonAnil = false,
 }) => {
   const [search, setSearch] = useState('');
   const [zoneFilter, setZoneFilter] = useState<string>('ALL');
@@ -80,13 +86,19 @@ export const RouteTracker: React.FC<RouteTrackerProps> = ({
   const touchStartPosRef = React.useRef<{ x: number; y: number } | null>(null);
   const touchSourceIdRef = React.useRef<string | null>(null);
 
-  const zones: RouteEncounter['zone'][] = [
+  const baseZones: RouteEncounter['zone'][] = [
     'Kalos Centre',
     'Kalos Côtes',
     'Kalos Monts',
     'Lieux Spéciaux',
     'Post-Game / Z',
   ];
+  const dynamicZones: RouteEncounter['zone'][] = Array.from(
+    new Set(routes.map((r) => r.zone).filter((z): z is RouteEncounter['zone'] => Boolean(z)))
+  );
+  const zones: RouteEncounter['zone'][] = isCustomGame
+    ? (dynamicZones.length > 0 ? dynamicZones : ['Principal'])
+    : Array.from(new Set<RouteEncounter['zone']>([...baseZones, ...dynamicZones]));
 
   // Map pokemon to routes
   const pokemonByRoute: Record<string, NuzlockePokemon> = {};
@@ -281,7 +293,7 @@ export const RouteTracker: React.FC<RouteTrackerProps> = ({
               </h2>
             </div>
             <p className="mt-1 text-xs text-stone-400">
-              Zones de <strong>Pokémon Z</strong>. Glissez-déposez les zones (souris ou doigt) ou utilisez les flèches pour réordonner votre progression.
+              Zones de <strong>{isCustomGame ? (gameTitle || 'votre jeu') : 'Pokémon Z'}</strong>. Glissez-déposez les zones (souris ou doigt) ou utilisez les flèches pour réordonner votre progression.
             </p>
           </div>
 
@@ -317,22 +329,25 @@ export const RouteTracker: React.FC<RouteTrackerProps> = ({
               </button>
             )}
 
-            {onResetRoutesToDefault && (
+            {onResetRoutesToDefault && (!isCustomGame || isPokemonAnil) && (
               <button
                 onClick={() => {
-                  if (
-                    window.confirm(
-                      'Rétablir toutes les zones officielles de Pokémon Z ? Cela mettra à jour la liste avec les 31+ zones officielles (Pyrennes, Route 1, Bordevin, etc.).'
-                    )
-                  ) {
+                  const msg = isPokemonAnil
+                    ? 'Rétablir les zones par défaut de Pokémon Anil ?'
+                    : 'Rétablir toutes les zones officielles de Pokémon Z ? Cela mettra à jour la liste avec les 31+ zones officielles (Pyrennes, Route 1, Bordevin, etc.).';
+                  if (window.confirm(msg)) {
                     onResetRoutesToDefault();
                   }
                 }}
                 className="flex items-center gap-1.5 rounded-xl border border-stone-800 bg-stone-950 px-3 py-2 text-xs font-semibold text-stone-400 hover:text-emerald-400 hover:border-emerald-500/40 cursor-pointer transition-colors"
-                title="Rétablir la liste officielle des zones Pokémon Z (#1 Pyrennes, #2 Route 1, etc.)"
+                title={
+                  isPokemonAnil
+                    ? 'Rétablir la liste par défaut de Pokémon Anil'
+                    : 'Rétablir la liste officielle des zones Pokémon Z (#1 Pyrennes, #2 Route 1, etc.)'
+                }
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Restaurer Défaut Z</span>
+                <span>{isPokemonAnil ? 'Restaurer Défaut Anil' : 'Restaurer Défaut Z'}</span>
               </button>
             )}
 
@@ -661,23 +676,35 @@ export const RouteTracker: React.FC<RouteTrackerProps> = ({
       {filteredRoutes.length === 0 ? (
         <div className="rounded-2xl border border-stone-800 bg-stone-900/60 p-10 text-center space-y-3">
           <MapPin className="w-10 h-10 text-stone-600 mx-auto" />
-          <h3 className="text-base font-bold text-stone-300">Aucune zone ne correspond à votre filtre</h3>
+          <h3 className="text-base font-bold text-stone-300">
+            {routes.length === 0 ? 'Aucune zone enregistrée pour ce jeu' : 'Aucune zone ne correspond à votre filtre'}
+          </h3>
           <p className="text-xs text-stone-500 max-w-md mx-auto">
-            Vous pouvez ajouter de nouvelles zones manuellement ou restaurer la liste complète de Pokémon Z.
+            {isCustomGame
+              ? 'Ajoutez des zones manuellement ou utilisez "Importer / Coller" pour coller la liste complète de votre jeu.'
+              : 'Vous pouvez ajouter de nouvelles zones manuellement ou restaurer la liste complète de Pokémon Z.'}
           </p>
-          <div className="flex justify-center gap-2 pt-2">
+          <div className="flex flex-wrap justify-center gap-2 pt-2">
             <button
               onClick={() => setShowAddCustom(true)}
               className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer"
             >
               Ajouter une zone
             </button>
-            {onResetRoutesToDefault && (
+            {isCustomGame && (
+              <button
+                onClick={() => setShowImportModal(true)}
+                className="rounded-xl border border-stone-700 bg-stone-800 px-3.5 py-2 text-xs font-semibold text-stone-200 hover:bg-stone-700 cursor-pointer"
+              >
+                Importer une liste
+              </button>
+            )}
+            {onResetRoutesToDefault && !isCustomGame && (
               <button
                 onClick={onResetRoutesToDefault}
                 className="rounded-xl border border-stone-700 bg-stone-800 px-3.5 py-2 text-xs font-semibold text-stone-200 hover:bg-stone-700 cursor-pointer"
               >
-                Restaurer Défaut Z (59 zones)
+                Restaurer Défaut Z
               </button>
             )}
           </div>

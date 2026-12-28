@@ -11,8 +11,11 @@ import {
   loadActiveRunId,
   saveActiveRunId,
   createInitialRun,
+  isPokemonZRun,
+  isPokemonAnilRun,
 } from './utils/storage';
 import { DEFAULT_KALOS_ROUTES } from './data/kalosRoutes';
+import { DEFAULT_ANIL_ROUTES } from './data/anilData';
 import { translateZoneToFrench } from './utils/zoneTranslations';
 import { Navbar, TabId } from './components/Navbar';
 import { TeamView } from './components/TeamView';
@@ -28,6 +31,7 @@ import { PokemonModal } from './components/PokemonModal';
 import { RulesModal } from './components/RulesModal';
 import { ExportCardModal } from './components/ExportCardModal';
 import { NewRunModal } from './components/NewRunModal';
+import { GamesTab } from './components/GamesTab';
 
 export default function App() {
   const [runs, setRuns] = useState<NuzlockeRun[]>([]);
@@ -47,8 +51,9 @@ export default function App() {
     const loadedRuns = loadAllRuns();
     const savedActiveId = loadActiveRunId();
 
-    // Migrate any old route lists (e.g. postigo-de-postigo) to the new official 31 zones
+    // Migrate any old route lists (e.g. postigo-de-postigo) on Pokémon Z runs only
     const migratedRuns = loadedRuns.map((run) => {
+      if (!isPokemonZRun(run)) return run;
       const hasOldRoutes = run.routes.some((r) => r.id === 'postigo-de-postigo' || r.name.includes('Postigo'));
       if (hasOldRoutes) {
         const updatedRoutes = DEFAULT_KALOS_ROUTES.map((defRoute, idx) => {
@@ -334,8 +339,11 @@ export default function App() {
 
   const handleResetRoutesToDefault = () => {
     updateCurrentRun((run) => {
-      const newRoutes = DEFAULT_KALOS_ROUTES.map((defRoute, idx) => {
-        const existing = run.routes[idx];
+      const defaults = isPokemonAnilRun(run) ? DEFAULT_ANIL_ROUTES : DEFAULT_KALOS_ROUTES;
+      const newRoutes = defaults.map((defRoute, idx) => {
+        const existing = isPokemonAnilRun(run)
+          ? run.routes.find((r) => r.id === defRoute.id)
+          : run.routes[idx];
         return {
           ...defRoute,
           status: existing ? existing.status : defRoute.status,
@@ -414,6 +422,27 @@ export default function App() {
     });
   };
 
+  const handleAddBoss = (newBoss: BossEncounter) => {
+    updateCurrentRun((run) => ({
+      ...run,
+      bosses: [...run.bosses, newBoss],
+    }));
+  };
+
+  const handleUpdateBoss = (bossId: string, updated: Partial<BossEncounter>) => {
+    updateCurrentRun((run) => ({
+      ...run,
+      bosses: run.bosses.map((b) => (b.id === bossId ? { ...b, ...updated } : b)),
+    }));
+  };
+
+  const handleDeleteBoss = (bossId: string) => {
+    updateCurrentRun((run) => ({
+      ...run,
+      bosses: run.bosses.filter((b) => b.id !== bossId),
+    }));
+  };
+
   // Log Handlers
   const handleAddLog = (entry: Omit<LogEntry, 'id'>) => {
     updateCurrentRun((run) => ({
@@ -460,6 +489,49 @@ export default function App() {
     saveActiveRunId(importedRun.id);
   };
 
+  const handleUpdateRunMeta = (
+    runId: string,
+    updates: Partial<Pick<NuzlockeRun, 'gameTitle' | 'gameShortCode' | 'title' | 'trainerName' | 'theme'>>
+  ) => {
+    setRuns((prev) => {
+      const updated = prev.map((r) =>
+        r.id === runId ? { ...r, ...updates, updatedAt: new Date().toISOString() } : r
+      );
+      saveAllRuns(updated);
+      return updated;
+    });
+  };
+
+  const handleDuplicateRun = (sourceRun: NuzlockeRun) => {
+    const copy: NuzlockeRun = {
+      ...JSON.parse(JSON.stringify(sourceRun)),
+      id: 'game-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
+      title: `${sourceRun.title} (Copie)`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setRuns((prev) => {
+      const updated = [...prev, copy];
+      saveAllRuns(updated);
+      return updated;
+    });
+  };
+
+  const handleDeleteRun = (runId: string) => {
+    setRuns((prev) => {
+      if (prev.length <= 1) return prev;
+      const updated = prev.filter((r) => r.id !== runId);
+      saveAllRuns(updated);
+      if (activeRunId === runId && updated.length > 0) {
+        setActiveRunId(updated[0].id);
+        saveActiveRunId(updated[0].id);
+      }
+      return updated;
+    });
+  };
+
+  const isCustomActive = !isPokemonZRun(currentRun);
+
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100 selection:bg-emerald-500 selection:text-stone-950 font-sans pb-16">
       {/* Top Sticky Navigation */}
@@ -480,6 +552,8 @@ export default function App() {
           <TeamView
             party={currentRun.party}
             upcomingBoss={upcomingBoss}
+            gameTitle={currentRun.gameTitle}
+            isCustomGame={isCustomActive}
             onAddPokemon={() => handleOpenAddPokemon()}
             onEditPokemon={handleOpenEditPokemon}
             onMoveToBox={handleMoveToBox}
@@ -516,6 +590,9 @@ export default function App() {
             onImportRoutes={handleImportRoutes}
             onClearAllRoutes={handleClearAllRoutes}
             onTranslateAllRoutesToFrench={handleTranslateAllRoutesToFrench}
+            gameTitle={currentRun.gameTitle}
+            isCustomGame={isCustomActive}
+            isPokemonAnil={isPokemonAnilRun(currentRun)}
           />
         )}
 
@@ -523,7 +600,12 @@ export default function App() {
           <BossPlanner
             bosses={currentRun.bosses}
             party={currentRun.party}
+            gameTitle={currentRun.gameTitle}
+            isCustomGame={isCustomActive}
             onToggleBossDefeated={handleToggleBossDefeated}
+            onAddBoss={handleAddBoss}
+            onUpdateBoss={handleUpdateBoss}
+            onDeleteBoss={handleDeleteBoss}
           />
         )}
 
@@ -580,6 +662,24 @@ export default function App() {
         )}
 
         {activeTab === 'calc' && <DamageCalcQuick />}
+
+        {activeTab === 'games' && (
+          <GamesTab
+            runs={runs}
+            activeRunId={currentRun.id}
+            onSelectRun={(runId, goToParty) => {
+              handleSwitchRun(runId);
+              if (goToParty) setActiveTab('party');
+            }}
+            onCreateRun={(newRun) => {
+              handleCreateNewRun(newRun);
+              setActiveTab('routes');
+            }}
+            onUpdateRunMeta={handleUpdateRunMeta}
+            onDuplicateRun={handleDuplicateRun}
+            onDeleteRun={handleDeleteRun}
+          />
+        )}
       </main>
 
       {/* Modals */}

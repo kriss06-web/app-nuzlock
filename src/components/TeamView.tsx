@@ -8,6 +8,8 @@ import { Plus, ShieldAlert, Sparkles, Zap, Users, Info } from 'lucide-react';
 interface TeamViewProps {
   party: NuzlockePokemon[];
   upcomingBoss?: BossEncounter;
+  gameTitle?: string;
+  isCustomGame?: boolean;
   onAddPokemon: () => void;
   onEditPokemon: (pokemon: NuzlockePokemon) => void;
   onMoveToBox: (pokemon: NuzlockePokemon) => void;
@@ -19,6 +21,8 @@ interface TeamViewProps {
 export const TeamView: React.FC<TeamViewProps> = ({
   party,
   upcomingBoss,
+  gameTitle,
+  isCustomGame = false,
   onAddPokemon,
   onEditPokemon,
   onMoveToBox,
@@ -69,7 +73,9 @@ export const TeamView: React.FC<TeamViewProps> = ({
               </h2>
             </div>
             <p className="mt-1 text-xs text-stone-400">
-              Vos fidèles combattants prêts à relever les défis de Kalos et du scénario Z.
+              {isCustomGame
+                ? `Vos fidèles combattants prêts à relever les défis de ${gameTitle || 'votre jeu'}.`
+                : 'Vos fidèles combattants prêts à relever les défis de Kalos et du scénario Z.'}
             </p>
           </div>
 

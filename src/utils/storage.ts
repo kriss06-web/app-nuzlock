@@ -1,9 +1,11 @@
 import { NuzlockeRun, NuzlockePokemon } from '../types';
 import { DEFAULT_KALOS_ROUTES } from '../data/kalosRoutes';
 import { DEFAULT_KALOS_BOSSES } from '../data/kalosBosses';
+import { DEFAULT_ANIL_ROUTES, DEFAULT_ANIL_BOSSES } from '../data/anilData';
 
 const STORAGE_KEY = 'pokemon_z_nuzlocke_runs_v2';
 const ACTIVE_RUN_KEY = 'pokemon_z_nuzlocke_active_id';
+const ANIL_SEEDED_KEY = 'pokemon_anil_seeded_v1';
 
 export function createInitialSampleRun(): NuzlockeRun {
   const party: NuzlockePokemon[] = [
@@ -367,24 +369,206 @@ export function createNewBlankRun(title: string, trainerName: string, gameTitle 
   };
 }
 
+export function isPokemonZRun(run: NuzlockeRun): boolean {
+  if (run.isCustomGame) return false;
+  const title = (run.gameTitle || '').toLowerCase();
+  return !title || title.includes('pokémon z') || title.includes('pokemon z');
+}
+
+export function isPokemonAnilRun(run: NuzlockeRun): boolean {
+  const title = (run.gameTitle || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return title.includes('anil');
+}
+
+export function createPokemonAnilRun(title = 'Pokémon Anil - Run #1', trainerName = 'Dresseur'): NuzlockeRun {
+  return {
+    id: 'default-anil-run',
+    title: title.trim() || 'Pokémon Anil - Run #1',
+    gameTitle: 'Pokémon Anil',
+    gameShortCode: 'AN',
+    isCustomGame: true,
+    trainerName: trainerName.trim() || 'Dresseur',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    theme: 'kalos-blue',
+    rules: {
+      standardNuzlocke: true,
+      levelCap: true,
+      dupesClause: true,
+      shinyClause: true,
+      setMode: true,
+      noBagItemsInBattle: true,
+      noLegendaries: true,
+      megaEvolutionRule: 'one_per_battle',
+      customRules: [
+        'Mort définitive si KO',
+        'Premier Pokémon rencontré par zone uniquement',
+        'Surnommer tous les Pokémon capturés',
+      ],
+    },
+    party: [],
+    pcBox: [],
+    graveyard: [],
+    routes: DEFAULT_ANIL_ROUTES.map((r) => ({ ...r })),
+    bosses: DEFAULT_ANIL_BOSSES.map((b) => ({ ...b })),
+    logs: [
+      {
+        id: 'l-anil-' + Date.now(),
+        timestamp: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+        type: 'note',
+        title: 'Base Pokémon Anil créée',
+        description: 'Les premières zones de Pokémon Anil (Pallet Town à Route 24) sont prêtes. Votre base Pokémon Z reste conservée intacte.',
+      },
+    ],
+  };
+}
+
+export function getGameShortCode(gameTitle: string, explicitCode?: string): string {
+  if (explicitCode && explicitCode.trim()) {
+    return explicitCode.trim().slice(0, 2).toUpperCase();
+  }
+  const cleaned = (gameTitle || '')
+    .replace(/pok[eé]mon/gi, '')
+    .replace(/fangame|rom\s*hack|version/gi, '')
+    .trim();
+  if (!cleaned) return 'Z';
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+export interface CreateCustomGameOptions {
+  gameTitle: string;
+  gameShortCode?: string;
+  title: string;
+  trainerName: string;
+  theme: NuzlockeRun['theme'];
+  template: 'blank' | 'import' | 'copy_z' | 'copy_anil';
+  rawZonesText?: string;
+}
+
+export function createCustomGameRun(options: CreateCustomGameOptions): NuzlockeRun {
+  const {
+    gameTitle,
+    gameShortCode,
+    title,
+    trainerName,
+    theme,
+    template,
+    rawZonesText,
+  } = options;
+
+  const cleanGameTitle = gameTitle.trim() || 'Autre Jeu Pokémon';
+  const cleanRunTitle = title.trim() || `Nuzlocke ${cleanGameTitle}`;
+  const cleanTrainer = trainerName.trim() || 'Dresseur';
+
+  let routes: NuzlockeRun['routes'] = [];
+  let bosses: NuzlockeRun['bosses'] = [];
+
+  if (template === 'copy_z') {
+    routes = DEFAULT_KALOS_ROUTES.map((r) => ({ ...r, status: 'pending', caughtPokemonId: undefined }));
+    bosses = DEFAULT_KALOS_BOSSES.map((b) => ({ ...b, isDefeated: false, defeatedDate: undefined }));
+  } else if (template === 'copy_anil') {
+    routes = DEFAULT_ANIL_ROUTES.map((r) => ({ ...r, status: 'pending', caughtPokemonId: undefined }));
+    bosses = DEFAULT_ANIL_BOSSES.map((b) => ({ ...b, isDefeated: false, defeatedDate: undefined }));
+  } else if (template === 'import' && rawZonesText?.trim()) {
+    routes = rawZonesText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line, idx) => ({
+        id: `custom-route-${Date.now()}-${idx}`,
+        name: line,
+        zone: cleanGameTitle,
+        status: 'pending' as const,
+        order: idx + 1,
+        isCustom: true,
+      }));
+  }
+
+  return {
+    id: 'game-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
+    title: cleanRunTitle,
+    gameTitle: cleanGameTitle,
+    gameShortCode: getGameShortCode(cleanGameTitle, gameShortCode),
+    isCustomGame: true,
+    trainerName: cleanTrainer,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    theme,
+    rules: {
+      standardNuzlocke: true,
+      levelCap: true,
+      dupesClause: true,
+      shinyClause: true,
+      setMode: true,
+      noBagItemsInBattle: true,
+      noLegendaries: true,
+      megaEvolutionRule: 'one_per_battle',
+      customRules: [
+        'Mort définitive si KO',
+        'Premier Pokémon rencontré par zone uniquement',
+        'Surnommer tous les Pokémon capturés',
+      ],
+    },
+    party: [],
+    pcBox: [],
+    graveyard: [],
+    routes,
+    bosses,
+    logs: [
+      {
+        id: 'l-' + Date.now(),
+        timestamp: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+        type: 'note',
+        title: `Nouveau jeu : ${cleanGameTitle}`,
+        description: `Création de la partie "${cleanRunTitle}" par ${cleanTrainer}. La base Pokémon Z reste conservée intacte.`,
+      },
+    ],
+  };
+}
+
 export function loadAllRuns(): NuzlockeRun[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       const initial = createInitialSampleRun();
-      saveAllRuns([initial]);
+      const anil = createPokemonAnilRun();
+      localStorage.setItem(ANIL_SEEDED_KEY, '1');
+      saveAllRuns([initial, anil]);
       setActiveRunId(initial.id);
-      return [initial];
+      return [initial, anil];
     }
     const parsed = JSON.parse(raw) as NuzlockeRun[];
     if (!Array.isArray(parsed) || parsed.length === 0) {
       const initial = createInitialSampleRun();
-      saveAllRuns([initial]);
+      const anil = createPokemonAnilRun();
+      localStorage.setItem(ANIL_SEEDED_KEY, '1');
+      saveAllRuns([initial, anil]);
       setActiveRunId(initial.id);
-      return [initial];
+      return [initial, anil];
     }
-    // Ensure all runs have the new 12 Régents structure and update routes if using older list
+    // Ensure Pokémon Z runs have the 12 Régents structure and updated routes without touching custom games
     const updatedRuns = parsed.map((run) => {
+      if (!isPokemonZRun(run)) {
+        const safeBosses = Array.isArray(run.bosses) ? run.bosses : [];
+        const seededAnilBosses =
+          isPokemonAnilRun(run) && run.id === 'default-anil-run' && safeBosses.length === 0
+            ? DEFAULT_ANIL_BOSSES.map((b) => ({ ...b }))
+            : safeBosses;
+        return {
+          ...run,
+          bosses: seededAnilBosses,
+          routes: Array.isArray(run.routes) ? run.routes : [],
+          party: Array.isArray(run.party) ? run.party : [],
+          pcBox: Array.isArray(run.pcBox) ? run.pcBox : [],
+          graveyard: Array.isArray(run.graveyard) ? run.graveyard : [],
+          logs: Array.isArray(run.logs) ? run.logs : [],
+        };
+      }
+
       let runBosses = run.bosses;
       const hasOldBossIds = !run.bosses || run.bosses.some((b) => b.id.startsWith('gym-') || b.id.startsWith('e4-') || b.id === 'boss-flare-lysandre');
       if (hasOldBossIds || run.bosses.length !== DEFAULT_KALOS_BOSSES.length) {
@@ -398,9 +582,7 @@ export function loadAllRuns(): NuzlockeRun[] {
       // If routes array has the old 59 routes or old starter id, preserve caught statuses where possible
       let runRoutes = run.routes;
       if (!runRoutes || runRoutes.length === 59 || runRoutes.some(r => r.id === 'foret-neuvartault' || r.id === 'route-22')) {
-        const existingRouteMap = new Map(runRoutes.map(r => [r.name.toLowerCase(), r]));
         runRoutes = DEFAULT_KALOS_ROUTES.map(defRoute => {
-          // match by similar name or id
           const match = runRoutes.find(r => r.id === defRoute.id || r.name.toLowerCase().includes(defRoute.name.toLowerCase()));
           return match ? { ...defRoute, status: match.status } : { ...defRoute };
         });
@@ -408,6 +590,15 @@ export function loadAllRuns(): NuzlockeRun[] {
 
       return { ...run, bosses: runBosses, routes: runRoutes };
     });
+
+    // Seed Pokémon Anil default base once without changing active Pokémon Z run
+    const hasAnil = updatedRuns.some(isPokemonAnilRun);
+    if (!hasAnil && !localStorage.getItem(ANIL_SEEDED_KEY)) {
+      updatedRuns.push(createPokemonAnilRun());
+      localStorage.setItem(ANIL_SEEDED_KEY, '1');
+      saveAllRuns(updatedRuns);
+    }
+
     return updatedRuns;
   } catch (e) {
     console.error('Failed to load runs from localStorage', e);

@@ -127,7 +127,7 @@ export type RouteStatus = 'pending' | 'caught' | 'failed' | 'skipped' | 'fled' |
 export interface RouteEncounter {
   id: string;
   name: string;
-  zone: 'Kalos Centre' | 'Kalos Côtes' | 'Kalos Monts' | 'Lieux Spéciaux' | 'Post-Game / Z';
+  zone: 'Kalos Centre' | 'Kalos Côtes' | 'Kalos Monts' | 'Lieux Spéciaux' | 'Post-Game / Z' | (string & {});
   status: RouteStatus;
   caughtPokemonId?: string;
   suggestedLevel?: number;
@@ -201,4 +201,6 @@ export interface NuzlockeRun {
   bosses: BossEncounter[];
   logs: LogEntry[];
   theme: 'kalos-blue' | 'zygarde-green' | 'dark-yveltal' | 'fairy-xerneas';
+  gameShortCode?: string;
+  isCustomGame?: boolean;
 }
