@@ -180,10 +180,28 @@ export interface NuzlockeRules {
 export interface LogEntry {
   id: string;
   timestamp: string;
-  type: 'catch' | 'death' | 'badge' | 'evolution' | 'note' | 'box_transfer';
+  type: 'catch' | 'death' | 'badge' | 'evolution' | 'trade' | 'note' | 'box_transfer';
   title: string;
   description: string;
   pokemonName?: string;
+}
+
+export interface DonProdigoTrade {
+  id: string;
+  date: string;
+  timestamp: string;
+  givenPokemonName: string;
+  givenPokemonNickname?: string;
+  givenPokemonSpriteKey?: string;
+  givenPokemonOriginRoute: string;
+  givenLevel: number;
+  givenBst: number;
+  receivedPokemonId: string;
+  receivedPokemonName: string;
+  receivedPokemonNickname?: string;
+  receivedPokemonSpriteKey?: string;
+  receivedLevel: number;
+  receivedBst: number;
 }
 
 export interface NuzlockeRun {
@@ -203,4 +221,5 @@ export interface NuzlockeRun {
   theme: 'kalos-blue' | 'zygarde-green' | 'dark-yveltal' | 'fairy-xerneas';
   gameShortCode?: string;
   isCustomGame?: boolean;
+  donProdigoHistory?: DonProdigoTrade[];
 }

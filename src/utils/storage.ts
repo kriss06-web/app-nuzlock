@@ -554,14 +554,43 @@ export function loadAllRuns(): NuzlockeRun[] {
     const updatedRuns = parsed.map((run) => {
       if (!isPokemonZRun(run)) {
         const safeBosses = Array.isArray(run.bosses) ? run.bosses : [];
+        let safeRoutes = Array.isArray(run.routes) ? run.routes : [];
         const seededAnilBosses =
           isPokemonAnilRun(run) && run.id === 'default-anil-run' && safeBosses.length === 0
             ? DEFAULT_ANIL_BOSSES.map((b) => ({ ...b }))
             : safeBosses;
+
+        if (isPokemonAnilRun(run) && run.id === 'default-anil-run') {
+          const hasMagikarpCenter = safeRoutes.some(
+            (r) => r.id === 'anil-10b-centre-pokemon-magicarpe' || r.name.toLowerCase().includes('magicarpe')
+          );
+          if (!hasMagikarpCenter && safeRoutes.length > 0) {
+            const mtMoonDef = DEFAULT_ANIL_ROUTES.find((r) => r.id === 'anil-10b-centre-pokemon-magicarpe');
+            if (mtMoonDef) {
+              const mtMoonIdx = safeRoutes.findIndex(
+                (r) => r.id === 'anil-11-mt-moon' || r.name.toLowerCase().includes('mt. moon')
+              );
+              const nextRoutes = [...safeRoutes];
+              if (mtMoonIdx !== -1) {
+                nextRoutes.splice(mtMoonIdx, 0, { ...mtMoonDef });
+              } else {
+                nextRoutes.push({ ...mtMoonDef });
+              }
+              safeRoutes = nextRoutes.map((r, idx) => ({ ...r, order: idx + 1 }));
+            }
+          } else {
+            safeRoutes = safeRoutes.map((r) =>
+              r.id === 'anil-10b-centre-pokemon-magicarpe' && r.notes === 'On peut acheter un Magicarpe là-bas'
+                ? { ...r, notes: 'achat magicarpe pour 500 pokédollars' }
+                : r
+            );
+          }
+        }
+
         return {
           ...run,
           bosses: seededAnilBosses,
-          routes: Array.isArray(run.routes) ? run.routes : [],
+          routes: safeRoutes,
           party: Array.isArray(run.party) ? run.party : [],
           pcBox: Array.isArray(run.pcBox) ? run.pcBox : [],
           graveyard: Array.isArray(run.graveyard) ? run.graveyard : [],

@@ -12,6 +12,7 @@ interface TeamViewProps {
   isCustomGame?: boolean;
   onAddPokemon: () => void;
   onEditPokemon: (pokemon: NuzlockePokemon) => void;
+  onEvolvePokemon?: (pokemon: NuzlockePokemon) => void;
   onMoveToBox: (pokemon: NuzlockePokemon) => void;
   onDeclareDead: (pokemon: NuzlockePokemon) => void;
   onToggleMvp: (pokemon: NuzlockePokemon) => void;
@@ -25,6 +26,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
   isCustomGame = false,
   onAddPokemon,
   onEditPokemon,
+  onEvolvePokemon,
   onMoveToBox,
   onDeclareDead,
   onToggleMvp,
@@ -137,6 +139,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
             pokemon={pokemon}
             levelCap={upcomingBoss?.levelCap}
             onEdit={onEditPokemon}
+            onEvolve={onEvolvePokemon}
             onMoveToBox={onMoveToBox}
             onDeclareDead={onDeclareDead}
             onToggleMvp={onToggleMvp}

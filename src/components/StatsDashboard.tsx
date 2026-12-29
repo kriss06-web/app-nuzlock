@@ -187,6 +187,7 @@ export const StatsDashboard: React.FC<StatsDashboardProps> = ({
                     {log.type === 'badge' && '🏆'}
                     {log.type === 'death' && '⚰️'}
                     {log.type === 'evolution' && '✨'}
+                    {log.type === 'trade' && '🔄'}
                     {log.type === 'note' && '📝'}
                   </div>
 

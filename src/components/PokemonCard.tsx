@@ -2,11 +2,12 @@ import React from 'react';
 import { NuzlockePokemon } from '../types';
 import { TypeBadge } from './TypeBadge';
 import { findPokemonByNames, getPokemonSprite } from '../data/pokemonData';
-import { Star, Plus, Minus, Edit3, Skull, Archive, Sparkles, MapPin, ShieldAlert, Heart } from 'lucide-react';
+import { Star, Plus, Minus, Edit3, Skull, Archive, Sparkles, MapPin, ShieldAlert, Heart, ArrowUpCircle } from 'lucide-react';
 
 interface PokemonCardProps {
   pokemon: NuzlockePokemon;
   onEdit: (pokemon: NuzlockePokemon) => void;
+  onEvolve?: (pokemon: NuzlockePokemon) => void;
   onMoveToBox?: (pokemon: NuzlockePokemon) => void;
   onMoveToParty?: (pokemon: NuzlockePokemon) => void;
   onDeclareDead?: (pokemon: NuzlockePokemon) => void;
@@ -19,6 +20,7 @@ interface PokemonCardProps {
 export const PokemonCard: React.FC<PokemonCardProps> = ({
   pokemon,
   onEdit,
+  onEvolve,
   onMoveToBox,
   onMoveToParty,
   onDeclareDead,
@@ -185,7 +187,7 @@ export const PokemonCard: React.FC<PokemonCardProps> = ({
       </div>
 
       {/* Action Footer */}
-      <div className="mt-2 flex items-center justify-between border-t border-stone-800/80 bg-stone-950/50 px-3 py-2 text-xs">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-stone-800/80 bg-stone-950/50 px-3 py-2 text-xs">
         {/* Quick Level Adjust */}
         {onLevelChange && pokemon.status !== 'dead' && (
           <div className="flex items-center gap-1">
@@ -240,6 +242,17 @@ export const PokemonCard: React.FC<PokemonCardProps> = ({
             >
               <Heart className="w-3.5 h-3.5" />
               <span>Équipe</span>
+            </button>
+          )}
+
+          {onEvolve && pokemon.status !== 'dead' && (
+            <button
+              onClick={() => onEvolve(pokemon)}
+              title="Faire évoluer ce Pokémon"
+              className="flex h-7 items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/15 px-2 text-amber-300 hover:bg-amber-500/25 hover:text-amber-200 transition-colors"
+            >
+              <ArrowUpCircle className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Évoluer</span>
             </button>
           )}
 

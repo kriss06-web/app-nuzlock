@@ -10,6 +10,7 @@ interface BoxViewProps {
   partyCount: number;
   onAddPokemon: () => void;
   onEditPokemon: (pokemon: NuzlockePokemon) => void;
+  onEvolvePokemon?: (pokemon: NuzlockePokemon) => void;
   onMoveToParty: (pokemon: NuzlockePokemon) => void;
   onDeclareDead: (pokemon: NuzlockePokemon) => void;
   onLevelChange: (pokemon: NuzlockePokemon, delta: number) => void;
@@ -20,6 +21,7 @@ export const BoxView: React.FC<BoxViewProps> = ({
   partyCount,
   onAddPokemon,
   onEditPokemon,
+  onEvolvePokemon,
   onMoveToParty,
   onDeclareDead,
   onLevelChange,
@@ -152,6 +154,7 @@ export const BoxView: React.FC<BoxViewProps> = ({
               key={pokemon.id}
               pokemon={pokemon}
               onEdit={onEditPokemon}
+              onEvolve={onEvolvePokemon}
               onMoveToParty={onMoveToParty}
               onDeclareDead={onDeclareDead}
               onLevelChange={onLevelChange}

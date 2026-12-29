@@ -14,10 +14,18 @@ export const DEFAULT_ANIL_ROUTES: RouteEncounter[] = [
   { id: 'anil-8-route-2-north', name: 'Route 2 (North)', zone: 'Kanto', status: 'pending', order: 8 },
   { id: 'anil-9-pewter-city', name: 'Pewter City', zone: 'Kanto', status: 'pending', order: 9 },
   { id: 'anil-10-route-3', name: 'Route 3', zone: 'Kanto', status: 'pending', order: 10 },
-  { id: 'anil-11-mt-moon', name: 'Mt. Moon', zone: 'Kanto', status: 'pending', order: 11 },
-  { id: 'anil-12-route-4', name: 'Route 4', zone: 'Kanto', status: 'pending', order: 12 },
-  { id: 'anil-13-cerulean-city', name: 'Cerulean City', zone: 'Kanto', status: 'pending', order: 13 },
-  { id: 'anil-14-route-24', name: 'Route 24', zone: 'Kanto', status: 'pending', order: 14 },
+  {
+    id: 'anil-10b-centre-pokemon-magicarpe',
+    name: 'Centre Pokémon (Magicarpe)',
+    zone: 'Kanto',
+    status: 'pending',
+    notes: 'achat magicarpe pour 500 pokédollars',
+    order: 11,
+  },
+  { id: 'anil-11-mt-moon', name: 'Mt. Moon', zone: 'Kanto', status: 'pending', order: 12 },
+  { id: 'anil-12-route-4', name: 'Route 4', zone: 'Kanto', status: 'pending', order: 13 },
+  { id: 'anil-13-cerulean-city', name: 'Cerulean City', zone: 'Kanto', status: 'pending', order: 14 },
+  { id: 'anil-14-route-24', name: 'Route 24', zone: 'Kanto', status: 'pending', order: 15 },
 ];
 
 /**

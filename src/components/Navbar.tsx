@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { NuzlockeRun } from '../types';
-import { Shield, Plus, Sparkles, FolderKanban, BookOpen, Layers, Swords, Archive, MapPin, Skull, Trophy, QrCode, Search, Gamepad2 } from 'lucide-react';
+import { Shield, Plus, Sparkles, FolderKanban, BookOpen, Layers, Swords, Archive, MapPin, Skull, Trophy, QrCode, Search, Gamepad2, ArrowLeftRight, Crown } from 'lucide-react';
 import { getGameTheme } from '../utils/gameTheme';
 import { getGameShortCode, isPokemonZRun } from '../utils/storage';
 
-export type TabId = 'party' | 'box' | 'routes' | 'bosses' | 'graveyard' | 'pokedex' | 'analyzer' | 'stats' | 'calc' | 'games';
+export type TabId = 'party' | 'box' | 'routes' | 'bosses' | 'graveyard' | 'prodigo' | 'pokedex' | 'analyzer' | 'best-team' | 'stats' | 'calc' | 'games';
 
 interface NavbarProps {
   currentRun: NuzlockeRun;
@@ -43,8 +43,10 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'routes', label: 'Routes & Zones', icon: MapPin, count: currentRun.routes.filter(r => r.status === 'caught').length, badgeColor: 'bg-emerald-500/20 text-emerald-300' },
     { id: 'bosses', label: isBaseZ ? 'Régents & Bastions' : 'Arènes & Boss', icon: Trophy, count: defeatedBossesCount, badgeColor: 'bg-amber-500/20 text-amber-300' },
     { id: 'graveyard', label: 'Cimetière', icon: Skull, count: currentRun.graveyard.length, badgeColor: 'bg-rose-500/20 text-rose-300' },
+    { id: 'prodigo', label: 'Don Prodigo', icon: ArrowLeftRight, count: currentRun.donProdigoHistory?.length || undefined, badgeColor: 'bg-indigo-500/20 text-indigo-300' },
     { id: 'pokedex', label: 'Pokédex 1-9G', icon: Search },
     { id: 'analyzer', label: 'Types & Défense', icon: Layers },
+    { id: 'best-team', label: 'Meilleure Équipe', icon: Crown },
     { id: 'stats', label: 'Journal & Stats', icon: BookOpen },
     { id: 'calc', label: 'Calculateur', icon: Sparkles },
     { id: 'games', label: 'Autres Jeux', icon: Gamepad2, count: allRuns.length, badgeColor: 'bg-sky-500/20 text-sky-300' },

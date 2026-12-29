@@ -4,7 +4,10 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { NuzlockeRun, NuzlockePokemon, RouteEncounter, RouteStatus, BossEncounter, LogEntry, NuzlockeRules } from './types';
+import confetti from 'canvas-confetti';
+import { NuzlockeRun, NuzlockePokemon, PokemonSpecies, RouteEncounter, RouteStatus, BossEncounter, LogEntry, NuzlockeRules, DonProdigoTrade } from './types';
+import { findPokemonByNames } from './data/pokemonData';
+import { getBaseStatTotal } from './utils/bst';
 import {
   loadAllRuns,
   saveAllRuns,
@@ -28,6 +31,9 @@ import { StatsDashboard } from './components/StatsDashboard';
 import { DamageCalcQuick } from './components/DamageCalcQuick';
 import { PokedexExplorer } from './components/PokedexExplorer';
 import { PokemonModal } from './components/PokemonModal';
+import { EvolveModal, EvolutionConfirmOptions } from './components/EvolveModal';
+import { DonProdigoPanel, DonProdigoConfirmOptions } from './components/DonProdigoPanel';
+import { BestTeamOptimizer } from './components/BestTeamOptimizer';
 import { RulesModal } from './components/RulesModal';
 import { ExportCardModal } from './components/ExportCardModal';
 import { NewRunModal } from './components/NewRunModal';
@@ -41,6 +47,7 @@ export default function App() {
   // Modals state
   const [isPokemonModalOpen, setIsPokemonModalOpen] = useState(false);
   const [editingPokemon, setEditingPokemon] = useState<NuzlockePokemon | undefined>(undefined);
+  const [evolvingPokemon, setEvolvingPokemon] = useState<NuzlockePokemon | null>(null);
   const [modalDefaultRoute, setModalDefaultRoute] = useState<{ id: string; name: string } | undefined>(undefined);
   const [isRulesModalOpen, setIsRulesModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -255,6 +262,188 @@ export default function App() {
       pcBox: updater(run.pcBox),
       graveyard: updater(run.graveyard),
     }));
+  };
+
+  const handleApplyOptimizedTeam = (selectedPartyIds: string[]) => {
+    updateCurrentRun((run) => {
+      const living = [...run.party, ...run.pcBox].filter((p) => p.status !== 'dead');
+      const newParty = selectedPartyIds
+        .map((id) => living.find((p) => p.id === id))
+        .filter((p): p is NuzlockePokemon => Boolean(p))
+        .slice(0, 6)
+        .map((p) => ({ ...p, status: 'party' as const }));
+      const newPartyIds = new Set(newParty.map((p) => p.id));
+      const newBox = living
+        .filter((p) => !newPartyIds.has(p.id))
+        .map((p) => ({ ...p, status: 'boxed' as const }));
+
+      return {
+        ...run,
+        party: newParty,
+        pcBox: newBox,
+      };
+    });
+  };
+
+  const handleConfirmEvolution = (
+    pokemonId: string,
+    targetSpecies: PokemonSpecies,
+    options: EvolutionConfirmOptions
+  ) => {
+    let evolvedFromName = '';
+    let evolvedNickname = '';
+    let evolvedLevel = 0;
+
+    updateCurrentRun((run) => {
+      const evolveOne = (p: NuzlockePokemon): NuzlockePokemon => {
+        if (p.id !== pokemonId) return p;
+        evolvedFromName = p.speciesFrenchName || p.speciesName;
+        evolvedNickname = options.updateNickname ? targetSpecies.frenchName : p.nickname;
+        evolvedLevel = p.level;
+        return {
+          ...p,
+          speciesName: targetSpecies.name,
+          speciesFrenchName: targetSpecies.frenchName,
+          nickname: evolvedNickname,
+          types: [...targetSpecies.types],
+          spriteKey: targetSpecies.spriteKey,
+          stats: options.updateStats ? { ...targetSpecies.baseStats } : p.stats,
+        };
+      };
+
+      const updatedParty = run.party.map(evolveOne);
+      const updatedBox = run.pcBox.map(evolveOne);
+      const updatedLogs = [...(run.logs || [])];
+
+      if (evolvedFromName) {
+        const displayName =
+          evolvedNickname && evolvedNickname !== targetSpecies.frenchName
+            ? `${evolvedNickname} (${targetSpecies.frenchName})`
+            : targetSpecies.frenchName;
+        updatedLogs.unshift({
+          id: `log-${Date.now()}`,
+          timestamp: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+          type: 'evolution',
+          title: `Évolution : ${evolvedFromName} → ${targetSpecies.frenchName}`,
+          description: `${displayName} a évolué au niveau ${evolvedLevel}.`,
+          pokemonName: targetSpecies.frenchName,
+        });
+      }
+
+      return {
+        ...run,
+        party: updatedParty,
+        pcBox: updatedBox,
+        logs: updatedLogs,
+      };
+    });
+
+    confetti({
+      particleCount: 55,
+      spread: 65,
+      origin: { y: 0.55 },
+      colors: ['#f59e0b', '#fbbf24', '#10b981', '#fef3c7'],
+    });
+  };
+
+  const handleConfirmDonProdigoTrade = (
+    givenPokemonId: string,
+    targetSpecies: PokemonSpecies,
+    options: DonProdigoConfirmOptions
+  ) => {
+    updateCurrentRun((run) => {
+      const source = [...run.party, ...run.pcBox].find((p) => p.id === givenPokemonId);
+      if (!source) return run;
+
+      const givenSpecies = findPokemonByNames(source.speciesFrenchName || source.speciesName);
+      const givenBst = getBaseStatTotal(givenSpecies);
+      const receivedBst = getBaseStatTotal(targetSpecies);
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('fr-FR');
+      const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      const newPokemonId = `poke-${Date.now()}`;
+
+      const receivedPokemon: NuzlockePokemon = {
+        id: newPokemonId,
+        speciesName: targetSpecies.name,
+        speciesFrenchName: targetSpecies.frenchName,
+        nickname: options.nickname || targetSpecies.frenchName,
+        gender: options.gender,
+        types: [...targetSpecies.types],
+        level: source.level,
+        nature: options.nature || 'Docile',
+        ability: options.ability || '',
+        moves: [],
+        status: source.status,
+        encounterRouteId: 'don-prodigo',
+        encounterRouteName: 'Don Prodigo',
+        metLevel: source.level,
+        metDate: dateStr,
+        isShiny: options.isShiny,
+        isGift: true,
+        spriteKey: targetSpecies.spriteKey,
+        stats: { ...targetSpecies.baseStats },
+      };
+
+      const replaceInList = (list: NuzlockePokemon[]) =>
+        list.map((p) => (p.id === givenPokemonId ? receivedPokemon : p));
+
+      const tradeRecord: DonProdigoTrade = {
+        id: `prodigo-${Date.now()}`,
+        date: dateStr,
+        timestamp: timeStr,
+        givenPokemonName: source.speciesFrenchName || source.speciesName,
+        givenPokemonNickname: source.nickname,
+        givenPokemonSpriteKey: source.spriteKey || givenSpecies?.spriteKey,
+        givenPokemonOriginRoute: source.encounterRouteName || 'Origine inconnue',
+        givenLevel: source.level,
+        givenBst,
+        receivedPokemonId: newPokemonId,
+        receivedPokemonName: targetSpecies.frenchName,
+        receivedPokemonNickname: receivedPokemon.nickname,
+        receivedPokemonSpriteKey: targetSpecies.spriteKey,
+        receivedLevel: receivedPokemon.level,
+        receivedBst,
+      };
+
+      const diff = receivedBst - givenBst;
+      const diffLabel = diff === 0 ? '±0' : diff > 0 ? `+${diff}` : `${diff}`;
+      const givenLabel =
+        source.nickname && source.nickname !== source.speciesFrenchName
+          ? `${source.nickname} (${source.speciesFrenchName})`
+          : source.speciesFrenchName;
+      const receivedLabel =
+        receivedPokemon.nickname && receivedPokemon.nickname !== targetSpecies.frenchName
+          ? `${receivedPokemon.nickname} (${targetSpecies.frenchName})`
+          : targetSpecies.frenchName;
+
+      const updatedLogs = [
+        {
+          id: `log-${Date.now()}`,
+          timestamp: timeStr,
+          type: 'trade' as const,
+          title: `Don Prodigo : ${source.speciesFrenchName} → ${targetSpecies.frenchName}`,
+          description: `${givenLabel} (${tradeRecord.givenPokemonOriginRoute}, Niv. ${source.level}, BST ${givenBst}) échangé contre ${receivedLabel} (Don Prodigo, Niv. ${receivedPokemon.level}, BST ${receivedBst}, écart ${diffLabel}).`,
+          pokemonName: targetSpecies.frenchName,
+        },
+        ...(run.logs || []),
+      ];
+
+      return {
+        ...run,
+        party: replaceInList(run.party),
+        pcBox: replaceInList(run.pcBox),
+        donProdigoHistory: [tradeRecord, ...(run.donProdigoHistory || [])],
+        logs: updatedLogs,
+      };
+    });
+
+    confetti({
+      particleCount: 50,
+      spread: 60,
+      origin: { y: 0.55 },
+      colors: ['#6366f1', '#818cf8', '#10b981', '#e0e7ff'],
+    });
   };
 
   // Route Handlers
@@ -556,6 +745,7 @@ export default function App() {
             isCustomGame={isCustomActive}
             onAddPokemon={() => handleOpenAddPokemon()}
             onEditPokemon={handleOpenEditPokemon}
+            onEvolvePokemon={setEvolvingPokemon}
             onMoveToBox={handleMoveToBox}
             onDeclareDead={handleDeclareDead}
             onToggleMvp={handleToggleMvp}
@@ -569,6 +759,7 @@ export default function App() {
             partyCount={currentRun.party.length}
             onAddPokemon={() => handleOpenAddPokemon()}
             onEditPokemon={handleOpenEditPokemon}
+            onEvolvePokemon={setEvolvingPokemon}
             onMoveToParty={handleMoveToParty}
             onDeclareDead={handleDeclareDead}
             onLevelChange={handleLevelChange}
@@ -617,6 +808,15 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'prodigo' && (
+          <DonProdigoPanel
+            party={currentRun.party}
+            pcBox={currentRun.pcBox}
+            history={currentRun.donProdigoHistory || []}
+            onConfirmTrade={handleConfirmDonProdigoTrade}
+          />
+        )}
+
         {activeTab === 'pokedex' && (
           <PokedexExplorer
             onAddPokemonToParty={(species) => {
@@ -652,6 +852,15 @@ export default function App() {
         )}
 
         {activeTab === 'analyzer' && <TypeAnalyzer party={currentRun.party} />}
+
+        {activeTab === 'best-team' && (
+          <BestTeamOptimizer
+            party={currentRun.party}
+            pcBox={currentRun.pcBox}
+            upcomingBoss={upcomingBoss}
+            onApplyTeam={handleApplyOptimizedTeam}
+          />
+        )}
 
         {activeTab === 'stats' && (
           <StatsDashboard
@@ -695,6 +904,13 @@ export default function App() {
         routes={currentRun.routes}
         defaultRouteId={modalDefaultRoute?.id}
         defaultRouteName={modalDefaultRoute?.name}
+      />
+
+      <EvolveModal
+        isOpen={Boolean(evolvingPokemon)}
+        pokemon={evolvingPokemon}
+        onClose={() => setEvolvingPokemon(null)}
+        onConfirm={handleConfirmEvolution}
       />
 
       <RulesModal

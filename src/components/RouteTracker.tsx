@@ -789,6 +789,12 @@ export const RouteTracker: React.FC<RouteTrackerProps> = ({
                       )}
                     </div>
 
+                    {route.notes && (
+                      <div className="mt-0.5 text-[11px] text-amber-300/90">
+                        {route.notes}
+                      </div>
+                    )}
+
                     {/* Caught Pokemon Preview if already caught */}
                     {caughtPokemon && (
                       <div className="mt-1 flex items-center gap-2 text-xs text-emerald-300">
